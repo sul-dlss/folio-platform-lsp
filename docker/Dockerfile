@@ -1,8 +1,8 @@
 FROM node:20-alpine AS stripes_build
 
 # Set build arguments with default values
-ARG OKAPI_URL=http://localhost:9130
-ARG TENANT_ID=diku
+ARG OKAPI_URL=https://folio-dev-api.stanford.edu
+ARG TENANT_ID=sul
 ARG BUILD_ARGS="--okapi $OKAPI_URL --tenant $TENANT_ID"
 ARG REGISTRY=folio
 ARG CXXFLAGS="-std=c++17"
@@ -16,14 +16,21 @@ COPY . $STRIPES_HOME/
 
 WORKDIR $STRIPES_HOME
 
-# Install dependencies and build the application
+# Install dependencies and build the application.
+# git is required to resolve the @folio/quick-marc fork (see package.json).
+#
+# The committed yarn.lock is excluded from the build context (.dockerignore) so
+# the image resolves dependencies fresh and generates its own lockfile. That
+# lockfile is published alongside the bundle in the final stage, and is the
+# record of what this image actually contains.
 RUN apk upgrade --no-cache && \
-    apk add --no-cache alpine-sdk python3 && \
+    apk add --no-cache alpine-sdk python3 git && \
     yarn config set python /usr/bin/python3 && \
     yarn config set @folio:registry https://repository.folio.org/repository/npm-$REGISTRY/ && \
-    yarn install --ignore-scripts --non-interactive && \
-    yarn build-module-descriptors && \
-    yarn build output $BUILD_ARGS
+    yarn install && \
+    yarn build-module-descriptors
+
+RUN yarn build output $BUILD_ARGS
 
 FROM nginx:stable-alpine
 
@@ -43,5 +50,8 @@ COPY --from=stripes_build $STRIPES_HOME/yarn.lock /usr/share/nginx/html/yarn.loc
 # Configure nginx and entrypoint
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/entrypoint.sh /usr/bin/entrypoint.sh
+RUN mkdir /usr/share/nginx/html/sul
+COPY tenant-assets/logo.png /usr/share/nginx/html/sul/logo.png
+COPY tenant-assets/stanford-favicon.png /usr/share/nginx/html/sul/favicon.png
 
 ENTRYPOINT ["/usr/bin/entrypoint.sh"]
