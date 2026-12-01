@@ -17,9 +17,11 @@ jobs:
     
     steps:
 
-    - name: Extract branch name
+    - name: Extract branch name and short SHA
       id: extract_branch
-      run: echo "branch=$(echo ${GITHUB_REF#refs/heads/})" >> "$GITHUB_OUTPUT"
+      run: |
+        echo "branch=$(echo ${GITHUB_REF#refs/heads/})" >> "$GITHUB_OUTPUT"
+        echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
     - name: Set up Docker Buildx
       id: buildx
@@ -36,9 +38,14 @@ jobs:
       uses: docker/build-push-action@v7
       env:
           branch: ${{ steps.extract_branch.outputs.branch }}
+          short_sha: ${{ steps.extract_branch.outputs.short_sha }}
       with:
         push: true
-        tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }}:${{ env.branch }}
+        # <branch> moves with every push; <branch>-<short SHA> never changes, and is the tag
+        # folio-eureka pins in <namespace>/modules/platform-complete/stripes.yaml.
+        tags: |
+          ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }}:${{ env.branch }}
+          ghcr.io/${{ github.repository_owner }}/${{ matrix.image.name }}:${{ env.branch }}-${{ env.short_sha }}
         file: ${{ matrix.image.dockerfile }}
 
 
