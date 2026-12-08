@@ -16,9 +16,10 @@ COPY . $STRIPES_HOME/
 
 WORKDIR $STRIPES_HOME
 
-# Install dependencies and build the application
+# Install dependencies and build the application.
+# git is required to resolve the @folio/quick-marc fork (see package.json).
 RUN apk upgrade --no-cache && \
-    apk add --no-cache alpine-sdk python3 && \
+    apk add --no-cache alpine-sdk python3 git && \
     yarn config set python /usr/bin/python3 && \
     yarn config set @folio:registry https://repository.folio.org/repository/npm-$REGISTRY/ && \
     yarn install && \
