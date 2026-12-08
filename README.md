@@ -57,6 +57,13 @@ Several FOLIO modules (e.g. `@folio/marc-authorities`) declare
 range. Without the resolution, Yarn installs a second, unpatched copy of
 quick-marc nested inside those modules.
 
+```json
+"resolutions": {
+  "@folio/quick-marc": "sul-dlss/ui-quick-marc.git#v10.0.4-sul.2",
+  ...
+}
+```
+
 ### Pin a tag, never a branch
 
 **Do not point this dependency at a branch name.** Pushing to a branch does not
@@ -126,3 +133,28 @@ yarn config set @folio:registry https://repository.folio.org/repository/npm-foli
 ```
 
 This repository uses Yarn 1.x, matching upstream and the wider FOLIO community.
+
+### Reverting to the upstream `@folio/quick-marc`
+
+To drop ScriptShifter and go back to the stock quick-marc UI module, only
+`package.json` needs to change:
+
+1. In `dependencies`, replace the fork reference with the upstream version:
+
+   ```json
+   "@folio/quick-marc": "10.0.4",
+   ```
+
+2. In `resolutions`, delete the `"@folio/quick-marc"` line. Upstream versions
+   satisfy the `^10.0.0` range other modules declare, so the override is no
+   longer needed.
+
+3. Rebuild the image by committing and pushing the change to the branch.
+
+4. Verify the image (see above): the `resolved` URL for `@folio/quick-marc`
+   should point at `repository.folio.org`, not `codeload.github.com/sul-dlss`.
+
+Nothing else has to be undone. Keeping `git` in `docker/Dockerfile` and
+`yarn.lock` in `.dockerignore` is harmless, and both will be needed again if
+the fork is restored. To bring the local `yarn.lock` back in line, run
+`yarn install` after step 2.
